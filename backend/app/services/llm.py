@@ -7,6 +7,7 @@ and cost tracking remain transparent with zero agent-framework dependencies.
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -187,20 +188,38 @@ class GeminiClient:
             ]
             payload["tools"] = [{"functionDeclarations": declarations}]
 
-        try:
-            response = requests.post(
-                url,
-                headers=headers,
-                json=payload,
-                timeout=DEFAULT_LLM_TIMEOUT_SECONDS,
-            )
-        except requests.Timeout:
-            return LLMResponse(model_used=self.model_name, error="Gemini API request timed out.")
-        except requests.RequestException as exc:
-            return LLMResponse(
-                model_used=self.model_name,
-                error=f"Network error contacting Gemini API ({type(exc).__name__}).",
-            )
+        # Retry once on transient Gemini server errors (500/502/503/504) or timeout.
+        # Never retry auth (401/403), bad request (400/404), or quota/rate-limit (429).
+        max_attempts = 2
+        response = None
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = requests.post(
+                    url,
+                    headers=headers,
+                    json=payload,
+                    timeout=DEFAULT_LLM_TIMEOUT_SECONDS,
+                )
+            except requests.Timeout:
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return LLMResponse(model_used=self.model_name, error="Gemini API request timed out.")
+            except requests.RequestException as exc:
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return LLMResponse(
+                    model_used=self.model_name,
+                    error=f"Network error contacting Gemini API ({type(exc).__name__}).",
+                )
+
+            if response.status_code in {500, 502, 503, 504} and attempt < max_attempts:
+                time.sleep(1.5)
+                continue
+            break
+
+        assert response is not None
 
         if response.status_code in {401, 403}:
             return LLMResponse(

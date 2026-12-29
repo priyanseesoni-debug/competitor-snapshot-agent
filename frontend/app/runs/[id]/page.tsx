@@ -16,8 +16,8 @@ import {
   selectCompany,
 } from "@/lib/api";
 
-const TOKEN_BUDGET = 45000;
-const SYNTHESIS_RESERVE = 6000;
+const TOKEN_BUDGET = 75000;
+const SYNTHESIS_RESERVE = 8000;
 const TERMINAL_STATUSES = new Set([
   "completed",
   "completed_with_limits",

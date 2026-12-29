@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.database import get_db
 from app.models.run import Run
@@ -21,16 +22,16 @@ from app.services.snapshot import synthesize_snapshot
 
 router = APIRouter(prefix="/api/snapshots", tags=["comparison-and-changes"])
 
-# Per-competitor budget: 3 competitors x 15,000 = 45,000 max total budget.
-# Reserves 4,000 tokens per competitor so final snapshot synthesis completes cleanly.
-COMPETITOR_SYNTHESIS_RESERVE = 4000
+# Per-competitor budget: 3 competitors x 25,000 = 75,000 max total budget.
+# Reserves 5,000 tokens per competitor so final snapshot synthesis completes cleanly.
+COMPETITOR_SYNTHESIS_RESERVE = 5000
 COMPARISON_LIMITS = AgentLimits(
-    max_agent_steps=8,
-    max_llm_calls=6,
-    max_search_requests=4,
-    max_webpage_fetches=2,
-    max_cumulative_tokens=15000,
-    max_execution_seconds=90,
+    max_agent_steps=10,
+    max_llm_calls=8,
+    max_search_requests=5,
+    max_webpage_fetches=3,
+    max_cumulative_tokens=25000,
+    max_execution_seconds=120,
     max_tool_retries=1,
 )
 
@@ -102,8 +103,11 @@ def compare_competitors(
                 )
                 continue
 
-        # Reuse the SAME manual agent loop and synthesizer (no separate competitor agents)
+        # Reuse the SAME manual agent loop and synthesizer (no separate competitor agents).
+        # Link each competitor run to the primary company's run via `parent_run_id` so it
+        # nests cleanly under the company on the Dashboard and rolls up token usage!
         comp_run = Run(
+            parent_run_id=primary_snapshot.run_id,
             company_name=comp.name.strip(),
             website=comp.website.strip() if comp.website else None,
             status="running",
@@ -151,10 +155,60 @@ def compare_competitors(
                 "run_id": str(comp_run.id),
                 "snapshot_id": str(comp_snap.id),
                 "report_data": report_data,
+                "input_tokens": comp_run.input_tokens,
+                "output_tokens": comp_run.output_tokens,
+                "total_tokens": comp_run.total_tokens,
+                "estimated_cost": str(comp_run.estimated_cost),
+                "status": comp_run.status,
+                "stop_reason": comp_run.stop_reason,
             }
         )
 
-    return build_comparison_table(primary_entry, competitor_entries)
+    # Persist rolled-up competitor analysis token usage into the PRIMARY snapshot so the
+    # main snapshot displays both primary tokens, competitor tokens, and the combined total.
+    primary_metrics = (primary_snapshot.report_data or {}).get("metrics") or {}
+    primary_in = int(primary_metrics.get("input_tokens") or (primary_run.input_tokens if primary_run else 0))
+    primary_out = int(primary_metrics.get("output_tokens") or (primary_run.output_tokens if primary_run else 0))
+    primary_total = int(primary_metrics.get("total_tokens") or (primary_run.total_tokens if primary_run else 0))
+
+    comp_breakdown = [
+        {
+            "name": e["name"],
+            "run_id": e["run_id"],
+            "snapshot_id": e["snapshot_id"],
+            "input_tokens": int(e.get("input_tokens") or 0),
+            "output_tokens": int(e.get("output_tokens") or 0),
+            "total_tokens": int(e.get("total_tokens") or 0),
+            "estimated_cost": str(e.get("estimated_cost") or "0.000000"),
+            "status": e.get("status") or "completed",
+            "stop_reason": e.get("stop_reason") or "",
+        }
+        for e in competitor_entries
+    ]
+    comp_total_in = sum(b["input_tokens"] for b in comp_breakdown)
+    comp_total_out = sum(b["output_tokens"] for b in comp_breakdown)
+    comp_total_tokens = sum(b["total_tokens"] for b in comp_breakdown)
+
+    usage_rollup = {
+        "primary_input_tokens": primary_in,
+        "primary_output_tokens": primary_out,
+        "primary_total_tokens": primary_total,
+        "competitor_input_tokens": comp_total_in,
+        "competitor_output_tokens": comp_total_out,
+        "competitor_total_tokens": comp_total_tokens,
+        "combined_total_tokens": primary_total + comp_total_tokens,
+        "competitors": comp_breakdown,
+    }
+
+    updated_report = dict(primary_snapshot.report_data or {})
+    updated_report["competitor_analysis_usage"] = usage_rollup
+    primary_snapshot.report_data = updated_report
+    flag_modified(primary_snapshot, "report_data")
+    db.commit()
+
+    table = build_comparison_table(primary_entry, competitor_entries)
+    table["token_usage"] = usage_rollup
+    return table
 
 
 @router.get("/{snapshot_id}/changes")

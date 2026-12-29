@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   ResearchRun,
@@ -24,6 +24,16 @@ export default function DashboardPage() {
   const [loadingRuns, setLoadingRuns] = useState(true);
   const [runsError, setRunsError] = useState<string | null>(null);
   const [rerunningId, setRerunningId] = useState<string | null>(null);
+  const [expandedRuns, setExpandedRuns] = useState<Set<string>>(new Set());
+
+  function toggleExpanded(runId: string) {
+    setExpandedRuns((prev) => {
+      const next = new Set(prev);
+      if (next.has(runId)) next.delete(runId);
+      else next.add(runId);
+      return next;
+    });
+  }
 
   async function refreshRuns() {
     try {
@@ -174,54 +184,138 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {runs.map((run) => (
-                  <tr key={run.id} className="hover:bg-slate-50">
-                    <td className="px-6 py-3">
-                      <div className="font-medium text-slate-900">{run.company_name}</div>
-                      {run.website && (
-                        <div className="text-xs text-slate-500">{run.website}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={run.status} />
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-slate-700">
-                      {run.total_tokens.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {formatCost(run.estimated_cost)}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {formatDate(run.created_at)}
-                    </td>
-                    <td className="px-6 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Link
-                          href={`/runs/${run.id}`}
-                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                          {run.status === "awaiting_disambiguation" ? "Select Company" : "Live Log"}
-                        </Link>
-                        {run.latest_snapshot_id && (
-                          <Link
-                            href={`/snapshots/${run.latest_snapshot_id}`}
-                            className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
-                          >
-                            Snapshot
-                          </Link>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleRerun(run.id)}
-                          disabled={rerunningId === run.id}
-                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                        >
-                          {rerunningId === run.id ? "..." : "Re-run"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {runs.map((run) => {
+                  const children = run.competitor_runs || [];
+                  const hasChildren = children.length > 0;
+                  const isExpanded = expandedRuns.has(run.id);
+                  const combinedTokens = run.combined_total_tokens ?? run.total_tokens;
+                  const compTokens = run.competitor_tokens ?? 0;
+
+                  return (
+                    <Fragment key={run.id}>
+                      <tr className="hover:bg-slate-50">
+                        <td className="px-6 py-3">
+                          <div className="font-medium text-slate-900">{run.company_name}</div>
+                          {run.website && (
+                            <div className="text-xs text-slate-500">{run.website}</div>
+                          )}
+                          {hasChildren && (
+                            <button
+                              type="button"
+                              onClick={() => toggleExpanded(run.id)}
+                              className="mt-1 inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200"
+                            >
+                              {isExpanded ? "▾" : "▸"} {children.length} competitor
+                              {children.length > 1 ? "s" : ""} analyzed (
+                              {compTokens.toLocaleString()} tokens)
+                            </button>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={run.status} />
+                          {run.stop_reason === "llm_error" && (
+                            <div className="mt-0.5 text-[10px] text-orange-700">
+                              Gemini transient error
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-slate-700">
+                          <div className="font-medium">{combinedTokens.toLocaleString()}</div>
+                          {compTokens > 0 && (
+                            <div className="text-[10px] text-slate-500">
+                              {run.total_tokens.toLocaleString()} main + {compTokens.toLocaleString()} comp
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          {formatCost(run.estimated_cost)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-500">
+                          {formatDate(run.created_at)}
+                        </td>
+                        <td className="px-6 py-3 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <Link
+                              href={`/runs/${run.id}`}
+                              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                            >
+                              {run.status === "awaiting_disambiguation"
+                                ? "Select Company"
+                                : "Live Log"}
+                            </Link>
+                            {run.latest_snapshot_id && (
+                              <Link
+                                href={`/snapshots/${run.latest_snapshot_id}`}
+                                className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
+                              >
+                                Snapshot
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRerun(run.id)}
+                              disabled={rerunningId === run.id}
+                              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                            >
+                              {rerunningId === run.id ? "..." : "Re-run"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {hasChildren &&
+                        isExpanded &&
+                        children.map((child) => (
+                          <tr key={child.id} className="bg-slate-50/70">
+                            <td className="py-2.5 pl-12 pr-6">
+                              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-800">
+                                <span className="text-slate-400">↳</span>
+                                <span>{child.company_name}</span>
+                                <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-normal text-slate-600">
+                                  competitor
+                                </span>
+                              </div>
+                              {child.website && (
+                                <div className="pl-4 text-[11px] text-slate-500">
+                                  {child.website}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <StatusBadge status={child.status} />
+                            </td>
+                            <td className="px-4 py-2.5 text-xs tabular-nums text-slate-600">
+                              {child.total_tokens.toLocaleString()}
+                            </td>
+                            <td className="px-4 py-2.5 text-xs text-slate-500">
+                              {formatCost(child.estimated_cost)}
+                            </td>
+                            <td className="px-4 py-2.5 text-[11px] text-slate-500">
+                              {formatDate(child.created_at)}
+                            </td>
+                            <td className="px-6 py-2.5 text-right">
+                              <div className="inline-flex items-center gap-2">
+                                <Link
+                                  href={`/runs/${child.id}`}
+                                  className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                                >
+                                  Live Log
+                                </Link>
+                                {child.latest_snapshot_id && (
+                                  <Link
+                                    href={`/snapshots/${child.latest_snapshot_id}`}
+                                    className="rounded-md bg-slate-700 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-slate-800"
+                                  >
+                                    Snapshot
+                                  </Link>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

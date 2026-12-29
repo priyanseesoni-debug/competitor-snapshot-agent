@@ -195,6 +195,36 @@ export default function SnapshotDetailsPage() {
             ))}
           </div>
         )}
+
+        {r.competitor_analysis_usage && (
+          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-slate-800">
+                Combined Token Usage (Company + Competitor Analysis)
+              </span>
+              <span className="font-bold tabular-nums text-slate-900">
+                {r.competitor_analysis_usage.combined_total_tokens.toLocaleString()} total tokens
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-600">
+              <span className="rounded border border-slate-200 bg-white px-2 py-0.5">
+                Primary ({r.company_identity.name}):{" "}
+                <strong className="tabular-nums">
+                  {r.competitor_analysis_usage.primary_total_tokens.toLocaleString()}
+                </strong>
+              </span>
+              {r.competitor_analysis_usage.competitors.map((c) => (
+                <Link
+                  key={c.run_id}
+                  href={`/snapshots/${c.snapshot_id}`}
+                  className="rounded border border-slate-200 bg-white px-2 py-0.5 hover:border-blue-300 hover:text-blue-700"
+                >
+                  {c.name}: <strong className="tabular-nums">{c.total_tokens.toLocaleString()}</strong>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Security Notice if Prompt Injection Was Detected */}
