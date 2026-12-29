@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # LLM configuration
     llm_provider: str = "gemini"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2"
 
@@ -32,7 +32,8 @@ class Settings(BaseSettings):
     max_llm_calls: int = 8
     max_search_requests: int = 6
     max_webpage_fetches: int = 4
-    max_cumulative_tokens: int = 12000
+    max_cumulative_tokens: int = 45000
+    synthesis_reserved_tokens: int = 6000
     max_execution_seconds: int = 120
     max_tool_retries: int = 1
 

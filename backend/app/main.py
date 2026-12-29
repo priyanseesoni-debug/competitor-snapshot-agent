@@ -1,12 +1,16 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.comparison import router as comparison_router
+from app.api.monitored import router as monitored_router
+from app.api.runs import router as runs_router
+from app.api.snapshots import router as snapshots_router
 from app.core.config import settings
 
 app = FastAPI(
     title="Competitor Snapshot Agent API",
     description="Backend API for source-backed competitor intelligence research.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -16,6 +20,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(runs_router)
+app.include_router(snapshots_router)
+app.include_router(comparison_router)
+app.include_router(monitored_router)
+
+
+@app.get("/", tags=["health"])
+def root() -> dict[str, str]:
+    """Friendly landing endpoint for browser visits to the API base URL."""
+    return {
+        "service": "Competitor Snapshot Agent API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
 
 
 @app.get("/api/health", tags=["health"])

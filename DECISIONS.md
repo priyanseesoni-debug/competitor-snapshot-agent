@@ -1,28 +1,26 @@
 # Architecture & Technology Decisions
 
-This document records the key technical choices for **Competitor Snapshot Agent** and why each was made.
-
 ## 1. Python 3.11 over Python 3.15
-- **Context:** Both Python `3.11.9` and `3.15.3` are installed locally.
-- **Decision:** Use Python `3.11.9` for `backend/.venv`.
-- **Reason:** Python `3.11` has mature prebuilt binary wheels on Windows for FastAPI, Pydantic, SQLAlchemy, and `psycopg[binary]`, avoiding C-compiler errors and version incompatibilities.
+Both Python `3.11.9` and `3.15.3` are installed locally. `backend/.venv` uses Python `3.11.9` because FastAPI, Pydantic, SQLAlchemy, and `psycopg[binary]` provide mature prebuilt Windows wheels.
 
-## 2. SQLAlchemy 2.0 + `psycopg` v3 for PostgreSQL
-- **Context:** Connecting FastAPI to Neon's online PostgreSQL database (and later Docker Postgres).
-- **Decision:** Use SQLAlchemy 2.0 with the `psycopg[binary]` (v3) driver and normalize `postgresql://` / `postgres://` URLs to `postgresql+psycopg://` at runtime.
-- **Reason:** `psycopg` v3 is the modern maintained PostgreSQL driver with strong Windows wheel support, native TLS/SSL (`sslmode=require`), and clean SQLAlchemy 2.0 compatibility. `pool_pre_ping=True` and `pool_recycle=300` handle Neon's 5-minute scale-to-zero behavior gracefully.
+## 2. SQLAlchemy 2.0 + `psycopg` v3 + Alembic
+Uses SQLAlchemy 2.0 with `psycopg[binary]` (v3), auto-normalizing `postgresql://` / `postgres://` URLs to `postgresql+psycopg://` while preserving `sslmode=require`. `pool_pre_ping=True` and `pool_recycle=300` handle Neon's 5-minute scale-to-zero cleanly. All schema changes live in Alembic (`migrations/`) instead of `create_all()`.
 
-## 3. Neon Free Tier for Development Database
-- **Context:** Strict \$0 budget, no credit card, and no local PostgreSQL server installed.
-- **Decision:** Use Neon's free tier (project `competitor-snapshot-agent`, database `competitor_snapshot`) during development, and add local PostgreSQL via Docker Compose in the final infrastructure stage.
-- **Reason:** Permanent free tier (1 GB storage per branch, 100 CU-hours/month, no credit card). Easy migration path via standard `DATABASE_URL` and Alembic.
+## 3. Neon Free Tier (Dev) & Docker Postgres (Containerized)
+Uses Neon's permanent free tier (`competitor-snapshot-agent` / `competitor_snapshot`, 1 GB storage/branch, 100 CU-hours/mo, no credit card) for online development. `docker-compose.yml` provides local PostgreSQL 16 with health checks and idempotent seed data.
 
-## 4. Schema Design (No Auto-Creation in Production)
-- **Context:** Four core tables: `runs`, `steps`, `snapshots`, `monitored_companies`.
-- **Decision:** Define SQLAlchemy ORM models first, verify the live database connection read-only, then manage all schema changes via Alembic migrations instead of calling `Base.metadata.create_all()`.
-- **Reason:** Keeps schema history auditable, repeatable, and safe across dev/staging/prod environments.
+## 4. Manual Agent Loop (No Agent Framework)
+`backend/app/services/agent.py` implements the research loop in plain Python (no LangChain, LangGraph, or CrewAI) using native Gemini/Ollama function calling. Resource limits (`steps=12`, `llm_calls=8`, `searches=6`, `fetches=4`, `tokens=12000`, `time=120s`, `retries=1`) and duplicate query/URL checks are enforced independently in code.
 
-## 5. Manual Agent Loop (No Agent Framework)
-- **Context:** Mentor requirement to understand and control agent behavior directly.
-- **Decision:** Implement the research loop in plain Python (`backend/app/services/agent.py`) without LangChain, LangGraph, or CrewAI.
-- **Reason:** Full transparency over tool calling, retry handling, prompt-injection boundaries, token accounting, and hard resource limits.
+## 5. Free-Tier Gemini Model (`gemini-3.5-flash-lite`) & Ollama Fallback
+Live API verification showed Google deprecated `gemini-2.5-flash` for new keys (`404`). Defaulted to `gemini-3.5-flash-lite` (verified with native tool calling and usage metadata). `LLM_PROVIDER=ollama` enables offline local execution if cloud quotas run out. Free-tier/local runs report `$0.000000` estimated cost while still recording real token usage.
+
+## 6. Untrusted Webpage Security (SSRF + Prompt Injection)
+`backend/app/services/fetch.py` blocks private/loopback/link-local/metadata/reserved IPs, validates every manual redirect hop, limits download size (`512 KB`) and extracted length (`12,000` chars), strips scripts/comments/hidden nodes, detects plain-text prompt-injection phrases, and wraps external evidence inside `<external_untrusted_webpage>` delimiters separate from `systemInstruction`.
+
+## 7. Programmatic Citation Verification
+`backend/app/services/snapshot.py` verifies every URL emitted by the synthesis LLM against the actually retrieved sources list. Hallucinated URLs are stripped and unsupported claims are moved to `research_gaps`. Missing pricing always uses `"No public pricing information found."`.
+
+## 8. Free-Tier Stretch Goals
+- **3-Competitor Comparison** reuses the existing `run_research_agent` loop with tighter per-competitor limits (and supports reusing saved snapshots to preserve quota).
+- **Monthly Change Detection** uses GitHub Actions (`monthly-monitor.yml`) instead of a paid scheduler, and deterministically separates `newly_discovered` info from actual `pricing_changes`.
