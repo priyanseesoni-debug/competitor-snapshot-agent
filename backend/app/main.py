@@ -25,6 +25,17 @@ app.include_router(snapshots_router)
 app.include_router(monitored_router)
 
 
+@app.get("/", tags=["health"])
+def root() -> dict[str, str]:
+    """Friendly landing endpoint for browser visits to the API base URL."""
+    return {
+        "service": "Competitor Snapshot Agent API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
+
+
 @app.get("/api/health", tags=["health"])
 def health_check() -> dict[str, object]:
     """Basic liveness check that does not expose secrets or mutate the database."""

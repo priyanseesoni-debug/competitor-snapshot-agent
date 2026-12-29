@@ -6,13 +6,13 @@ An AI-powered competitor research assistant that takes a company name or website
 
 ## Status
 
-**Phase 2 — Database Migrations & Core API** (complete)
+**Phase 3 — Secure Web Research Tools** (complete)
 - [x] Repository structure and Git setup
 - [x] Backend configuration, SQLAlchemy models, and Neon connection test script
 - [x] Neon PostgreSQL connection verified
 - [x] Alembic migrations & initial tables (`runs`, `steps`, `snapshots`, `monitored_companies`)
 - [x] Backend CRUD API & SSE streaming (`POST/GET /api/runs`, `/steps`, `/stream`, `/api/snapshots/{id}`, `/api/monitored-companies`)
-- [ ] Secure webpage fetcher & Tavily search service
+- [x] Secure webpage fetcher (`backend/app/services/fetch.py`) & Tavily search service (`backend/app/services/search.py`)
 - [ ] Manual tool-calling agent loop & hard resource limits
 - [ ] Snapshot generation with evidence statuses & citations
 - [ ] Next.js frontend (Dashboard, Live Research, Snapshot Details)
