@@ -21,14 +21,16 @@ from app.services.snapshot import synthesize_snapshot
 
 router = APIRouter(prefix="/api/snapshots", tags=["comparison-and-changes"])
 
-# Tighter per-competitor budget to keep 3-competitor comparisons free-tier friendly
+# Per-competitor budget: 3 competitors x 15,000 = 45,000 max total budget.
+# Reserves 4,000 tokens per competitor so final snapshot synthesis completes cleanly.
+COMPETITOR_SYNTHESIS_RESERVE = 4000
 COMPARISON_LIMITS = AgentLimits(
-    max_agent_steps=6,
-    max_llm_calls=4,
-    max_search_requests=3,
+    max_agent_steps=8,
+    max_llm_calls=6,
+    max_search_requests=4,
     max_webpage_fetches=2,
-    max_cumulative_tokens=6000,
-    max_execution_seconds=60,
+    max_cumulative_tokens=15000,
+    max_execution_seconds=90,
     max_tool_retries=1,
 )
 
@@ -110,10 +112,20 @@ def compare_competitors(
         db.commit()
         db.refresh(comp_run)
 
+        # Reuse the SAME manual agent loop and synthesizer (no separate competitor agents)
+        loop_limits = AgentLimits(
+            max_agent_steps=COMPARISON_LIMITS.max_agent_steps,
+            max_llm_calls=COMPARISON_LIMITS.max_llm_calls,
+            max_search_requests=COMPARISON_LIMITS.max_search_requests,
+            max_webpage_fetches=COMPARISON_LIMITS.max_webpage_fetches,
+            max_cumulative_tokens=COMPARISON_LIMITS.max_cumulative_tokens - COMPETITOR_SYNTHESIS_RESERVE,
+            max_execution_seconds=COMPARISON_LIMITS.max_execution_seconds,
+            max_tool_retries=COMPARISON_LIMITS.max_tool_retries,
+        )
         agent_res = run_research_agent(
             company_name=comp_run.company_name,
             website=comp_run.website,
-            limits=COMPARISON_LIMITS,
+            limits=loop_limits,
         )
         remaining = max(0, COMPARISON_LIMITS.max_cumulative_tokens - agent_res.total_tokens)
         report_data, *_ = synthesize_snapshot(agent_res, max_remaining_tokens=remaining)
