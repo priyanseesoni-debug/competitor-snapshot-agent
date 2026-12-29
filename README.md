@@ -6,7 +6,7 @@ An AI-powered competitor research assistant that takes a company name or website
 
 ## Status
 
-**Phase 6 — Next.js Frontend** (complete)
+**Phase 7 — Stretch Goals (Comparison & Monthly Change Detection)** (complete)
 - [x] Repository structure and Git setup
 - [x] Backend configuration, SQLAlchemy models, and Neon connection test script
 - [x] Neon PostgreSQL connection verified
@@ -16,8 +16,8 @@ An AI-powered competitor research assistant that takes a company name or website
 - [x] Manual tool-calling agent loop (`backend/app/services/agent.py`), Gemini/Ollama adapters (`backend/app/services/llm.py`), hard resource limits & FastAPI background runner (`backend/app/services/runner.py`)
 - [x] Company disambiguation (`backend/app/services/identify.py`), citation-verified snapshot synthesis (`backend/app/services/snapshot.py`) & evidence statuses
 - [x] Next.js frontend (Dashboard, Live Research + Disambiguation, Snapshot Details)
-- [ ] Stretch goals: 3-competitor comparison & monthly change detection (GitHub Actions)
-- [ ] Test suite (13 scenarios), CI workflow, and Docker Compose
+- [x] Stretch goals: 3-competitor comparison (`/compare/[snapshotId]`) & monthly change detection (`/changes` + GitHub Actions workflow)
+- [ ] Test suite (13 scenarios), CI workflow, seed data, and Docker Compose
 
 ## Tech Stack (Free-Tier Only)
 

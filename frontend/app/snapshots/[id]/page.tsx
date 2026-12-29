@@ -85,7 +85,19 @@ export default function SnapshotDetailsPage() {
             View Run Steps
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/compare/${snapshot.id}`}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Compare Competitors
+          </Link>
+          <Link
+            href={`/changes?snapshotId=${snapshot.id}`}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Check Changes
+          </Link>
           <button
             type="button"
             onClick={() => window.print()}

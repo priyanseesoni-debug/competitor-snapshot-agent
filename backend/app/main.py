@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.comparison import router as comparison_router
 from app.api.monitored import router as monitored_router
 from app.api.runs import router as runs_router
 from app.api.snapshots import router as snapshots_router
@@ -22,6 +23,7 @@ app.add_middleware(
 
 app.include_router(runs_router)
 app.include_router(snapshots_router)
+app.include_router(comparison_router)
 app.include_router(monitored_router)
 
 

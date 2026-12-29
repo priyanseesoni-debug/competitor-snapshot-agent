@@ -18,6 +18,9 @@ export function Header() {
           <Link href="/" className="font-medium text-slate-700 hover:text-slate-900">
             Dashboard
           </Link>
+          <Link href="/changes" className="font-medium text-slate-700 hover:text-slate-900">
+            Monitoring
+          </Link>
           <a
             href={`${API_BASE_URL}/docs`}
             target="_blank"

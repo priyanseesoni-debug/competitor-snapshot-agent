@@ -196,6 +196,127 @@ export async function getSnapshot(snapshotId: string): Promise<SnapshotRecord> {
   return handleResponse<SnapshotRecord>(res);
 }
 
+export interface SuggestedCompetitor {
+  name: string;
+  website: string | null;
+  reason?: string;
+  source_urls?: string[];
+}
+
+export interface ComparisonTable {
+  primary_company: string;
+  competitors_compared: number;
+  note: string;
+  columns: {
+    name: string;
+    website: string | null;
+    run_id: string;
+    snapshot_id: string;
+    is_primary: boolean;
+  }[];
+  rows: {
+    key: string;
+    label: string;
+    cells: { text: string; source_urls: string[] }[];
+  }[];
+}
+
+export interface MonitoredCompany {
+  id: string;
+  company_name: string;
+  website: string | null;
+  monitoring_enabled: boolean;
+  last_run_at: string | null;
+  next_run_at: string | null;
+  created_at: string;
+}
+
+export interface ChangeReport {
+  has_previous: boolean;
+  message?: string;
+  old_snapshot_id?: string;
+  new_snapshot_id?: string;
+  old_created_at?: string;
+  new_created_at?: string;
+  no_meaningful_changes?: boolean;
+  newly_discovered?: { section: string; detail: string; source_urls: string[]; note: string }[];
+  pricing_changes?: {
+    previous: string;
+    current: string;
+    previous_date: string;
+    current_date: string;
+    previous_source_urls: string[];
+    current_source_urls: string[];
+  }[];
+  new_services?: { name: string; description: string; source_urls: string[] }[];
+  new_announcements?: { title: string; date: string | null; summary: string; source_urls: string[] }[];
+  removed_or_unavailable?: { section: string; previous_summary: string; source_urls: string[] }[];
+}
+
+export async function getSuggestedCompetitors(
+  snapshotId: string
+): Promise<{ snapshot_id: string; primary_company: string; competitors: SuggestedCompetitor[] }> {
+  const res = await fetch(`${API_BASE_URL}/api/snapshots/${snapshotId}/suggested-competitors`, {
+    cache: "no-store",
+  });
+  return handleResponse(res);
+}
+
+export async function compareCompetitors(
+  snapshotId: string,
+  competitors: { name: string; website?: string | null }[]
+): Promise<ComparisonTable> {
+  const res = await fetch(`${API_BASE_URL}/api/snapshots/${snapshotId}/compare`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ competitors }),
+  });
+  return handleResponse<ComparisonTable>(res);
+}
+
+export async function getSnapshotChanges(snapshotId: string): Promise<ChangeReport> {
+  const res = await fetch(`${API_BASE_URL}/api/snapshots/${snapshotId}/changes`, {
+    cache: "no-store",
+  });
+  return handleResponse<ChangeReport>(res);
+}
+
+export async function listMonitoredCompanies(): Promise<MonitoredCompany[]> {
+  const res = await fetch(`${API_BASE_URL}/api/monitored-companies`, { cache: "no-store" });
+  return handleResponse<MonitoredCompany[]>(res);
+}
+
+export async function createMonitoredCompany(
+  companyName: string,
+  website?: string
+): Promise<MonitoredCompany> {
+  const res = await fetch(`${API_BASE_URL}/api/monitored-companies`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ company_name: companyName.trim(), website: website?.trim() || null }),
+  });
+  return handleResponse<MonitoredCompany>(res);
+}
+
+export async function toggleMonitoredCompany(
+  companyId: string,
+  enabled: boolean
+): Promise<MonitoredCompany> {
+  const res = await fetch(`${API_BASE_URL}/api/monitored-companies/${companyId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ monitoring_enabled: enabled }),
+  });
+  return handleResponse<MonitoredCompany>(res);
+}
+
+export async function triggerMonitoredRun(companyId: string): Promise<ResearchRun> {
+  const res = await fetch(`${API_BASE_URL}/api/monitored-companies/${companyId}/trigger`, {
+    method: "POST",
+  });
+  return handleResponse<ResearchRun>(res);
+}
+
 export function formatCost(value: string | number | undefined): string {
   const num = Number(value ?? 0);
   if (Number.isNaN(num) || num === 0) return "$0.00 (Free tier)";
