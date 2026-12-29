@@ -22,16 +22,16 @@ from app.services.snapshot import synthesize_snapshot
 
 router = APIRouter(prefix="/api/snapshots", tags=["comparison-and-changes"])
 
-# Per-competitor budget: 3 competitors x 15,000 = 45,000 max total budget.
-# Reserves 4,000 tokens per competitor so final snapshot synthesis completes cleanly.
-COMPETITOR_SYNTHESIS_RESERVE = 4000
+# Per-competitor budget: 3 competitors x 25,000 = 75,000 max total budget.
+# Reserves 5,000 tokens per competitor so final snapshot synthesis completes cleanly.
+COMPETITOR_SYNTHESIS_RESERVE = 5000
 COMPARISON_LIMITS = AgentLimits(
-    max_agent_steps=8,
-    max_llm_calls=6,
-    max_search_requests=4,
-    max_webpage_fetches=2,
-    max_cumulative_tokens=15000,
-    max_execution_seconds=90,
+    max_agent_steps=10,
+    max_llm_calls=8,
+    max_search_requests=5,
+    max_webpage_fetches=3,
+    max_cumulative_tokens=25000,
+    max_execution_seconds=120,
     max_tool_retries=1,
 )
 
