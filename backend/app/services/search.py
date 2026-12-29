@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 
 import requests
 
@@ -20,6 +21,27 @@ from app.services.fetch import detect_prompt_injection
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
 MAX_SNIPPET_CHARS = 800
 DEFAULT_TIMEOUT_SECONDS = 15
+
+# Matches regional URL prefixes like /en-br/, /en-dk/, /gb/, /hr/, /us/
+LOCALE_PREFIX_RE = re.compile(r"^/(?:[a-z]{2}(?:-[a-z]{2})?)(?=/|$)", re.IGNORECASE)
+MARKDOWN_HEADER_RE = re.compile(r"(?:^|\s)#{1,6}\s+")
+
+
+def _clean_snippet(raw: str) -> str:
+    """Strip noisy markdown headings and collapse whitespace in search snippets."""
+    text = MARKDOWN_HEADER_RE.sub(" ", raw.replace("\r", " ").replace("\n", " "))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _canonical_url_key(url: str) -> str:
+    """Collapse localized duplicates like stripe.com/en-br/pricing & stripe.com/gb/pricing."""
+    parsed = urlparse(url.strip())
+    host = (parsed.hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    path = parsed.path.rstrip("/") or "/"
+    path = LOCALE_PREFIX_RE.sub("", path, count=1) or "/"
+    return f"{host}{path}".lower()
 
 
 @dataclass
@@ -152,8 +174,15 @@ def search_web(
         )
 
     hits: list[SearchHit] = []
+    seen_canonical: set[str] = set()
     for item in data.get("results", []):
-        raw_content = str(item.get("content") or "").strip()
+        raw_url = str(item.get("url") or "").strip()
+        if raw_url:
+            canon = _canonical_url_key(raw_url)
+            if canon in seen_canonical:
+                continue
+            seen_canonical.add(canon)
+        raw_content = _clean_snippet(str(item.get("content") or ""))
         if len(raw_content) > MAX_SNIPPET_CHARS:
             raw_content = raw_content[:MAX_SNIPPET_CHARS].rstrip() + "..."
         signals = detect_prompt_injection(raw_content)
@@ -161,7 +190,7 @@ def search_web(
         hits.append(
             SearchHit(
                 title=str(item.get("title") or "").strip(),
-                url=str(item.get("url") or "").strip(),
+                url=raw_url,
                 content=raw_content,
                 score=float(score_val) if isinstance(score_val, (int, float)) else None,
                 published_date=item.get("published_date") or None,

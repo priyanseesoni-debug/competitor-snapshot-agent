@@ -22,7 +22,7 @@ from app.core.database import get_session_factory
 from app.models.run import Run
 from app.models.snapshot import Snapshot
 from app.models.step import Step
-from app.services.agent import RecordedStep, _AgentState, run_research_agent
+from app.services.agent import AgentLimits, RecordedStep, _AgentState, run_research_agent
 from app.services.identify import identify_company
 from app.services.snapshot import NO_PRICING_MESSAGE, synthesize_snapshot
 
@@ -149,7 +149,17 @@ def execute_research_run(run_id: uuid.UUID, *, skip_disambiguation: bool = False
                 db.commit()
 
             # Step 2..N: Manual bounded agent loop
+            # Reserve tokens specifically for final synthesis so every report section
+            # completes cleanly instead of starving the synthesis step.
             step_offset = next_step - 1
+            loop_limits = AgentLimits.from_settings()
+            reserved_for_synthesis = min(
+                settings.synthesis_reserved_tokens,
+                max(0, loop_limits.max_cumulative_tokens // 3),
+            )
+            loop_limits.max_cumulative_tokens = max(
+                2000, loop_limits.max_cumulative_tokens - reserved_for_synthesis
+            )
 
             def _persist_step(recorded: RecordedStep, state: _AgentState) -> None:
                 step_row = Step(
@@ -172,6 +182,7 @@ def execute_research_run(run_id: uuid.UUID, *, skip_disambiguation: bool = False
             result = run_research_agent(
                 company_name=company_name,
                 website=website,
+                limits=loop_limits,
                 on_step=_persist_step,
                 step_offset=step_offset,
                 initial_tokens=prior_total,
@@ -190,21 +201,33 @@ def execute_research_run(run_id: uuid.UUID, *, skip_disambiguation: bool = False
                 max_remaining_tokens=remaining_tokens,
             )
 
+            synthesis_completed = not any(
+                "Skipped final LLM synthesis" in g or "Final synthesis failed" in g
+                for g in report_data.get("research_gaps", [])
+            )
+            report_data["research_checkpoints"] = {
+                "identify_company": "completed" if not skip_disambiguation else "skipped",
+                "web_search": "completed" if result.searches_used > 0 else "not_run",
+                "webpage_fetch": "completed" if result.fetches_used > 0 else "skipped",
+                "synthesize_snapshot": "completed" if synthesis_completed else "fallback",
+            }
+
             final_step_number = step_offset + len(result.steps) + 1
             db.add(
                 Step(
                     run_id=run_id,
                     step_number=final_step_number,
                     tool_name="synthesize_snapshot",
-                    input={"sources_count": len(result.sources)},
+                    input={"sources_count": len(result.sources), "reserved_tokens": reserved_for_synthesis},
                     output={
                         "overview_status": report_data["company_overview"]["status"],
                         "pricing_status": report_data["pricing"]["status"],
                         "competitors_found": len(report_data["competitors"]["items"]),
                         "research_gaps_count": len(report_data["research_gaps"]),
+                        "synthesis_mode": "llm" if synthesis_completed else "fallback",
                     },
                     tokens=syn_tot,
-                    status="completed",
+                    status="completed" if synthesis_completed else "limit_reached",
                 )
             )
 

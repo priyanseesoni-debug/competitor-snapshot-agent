@@ -57,6 +57,42 @@ def test_search_web_success_and_injection_flagging() -> None:
             assert sent_payload["search_depth"] == "basic"
 
 
+def test_search_web_deduplicates_localized_urls_and_strips_markdown() -> None:
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "results": [
+            {
+                "title": "Stripe Pricing BR",
+                "url": "https://stripe.com/en-br/pricing",
+                "content": "# Stripe Pricing\n## Fees\n2.9% + 30c per charge.",
+            },
+            {
+                "title": "Stripe Pricing GB",
+                "url": "https://stripe.com/gb/pricing",
+                "content": "Duplicate localized pricing page.",
+            },
+            {
+                "title": "Stripe Pricing DK",
+                "url": "https://stripe.com/en-dk/pricing",
+                "content": "Another duplicate localized pricing page.",
+            },
+            {
+                "title": "Stripe Newsroom",
+                "url": "https://stripe.com/newsroom/news",
+                "content": "Latest Stripe announcements.",
+            },
+        ]
+    }
+    with patch("app.services.search.settings.tavily_api_key", "tvly-test-key"):
+        with patch("app.services.search.requests.post", return_value=mock_resp):
+            res = search_web("Stripe pricing and news")
+            assert res.ok
+            assert len(res.results) == 2
+            assert "# " not in res.results[0].content
+            assert "## " not in res.results[0].content
+
+
 def test_search_web_handles_rate_limit_and_timeout() -> None:
     rate_resp = MagicMock()
     rate_resp.status_code = 429

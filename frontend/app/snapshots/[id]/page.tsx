@@ -175,6 +175,26 @@ export default function SnapshotDetailsPage() {
             <div className="mt-0.5 tabular-nums text-slate-900">{m.elapsed_seconds}s</div>
           </div>
         </div>
+
+        {r.research_checkpoints && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-[11px]">
+            <span className="font-medium text-slate-500">Checkpoints:</span>
+            {Object.entries(r.research_checkpoints).map(([stage, stageStatus]) => (
+              <span
+                key={stage}
+                className={`rounded-full border px-2 py-0.5 font-medium ${
+                  stageStatus === "completed"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : stageStatus === "fallback"
+                    ? "border-amber-200 bg-amber-50 text-amber-700"
+                    : "border-slate-200 bg-slate-50 text-slate-600"
+                }`}
+              >
+                {stage.replace(/_/g, " ")}: {stageStatus}
+              </span>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Security Notice if Prompt Injection Was Detected */}

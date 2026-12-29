@@ -32,7 +32,8 @@ class Settings(BaseSettings):
     max_llm_calls: int = 8
     max_search_requests: int = 6
     max_webpage_fetches: int = 4
-    max_cumulative_tokens: int = 12000
+    max_cumulative_tokens: int = 24000
+    synthesis_reserved_tokens: int = 5000
     max_execution_seconds: int = 120
     max_tool_retries: int = 1
 

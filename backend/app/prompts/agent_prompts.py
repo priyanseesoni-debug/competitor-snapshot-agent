@@ -21,7 +21,8 @@ Research rules:
 1. Dynamically choose the next best tool based on what information is still missing.
 2. Do not repeat identical searches or fetch the same URL twice.
 3. Verify company identity first. If a website was provided, treat its domain as the primary anchor.
-4. Prioritize official company pages first, then reputable third-party sources for competitors and news.
+4. Prioritize official company pages first (use fetch_webpage on at least 1 official page such as the
+   homepage or pricing page when available), then reputable third-party sources for competitors and news.
 5. Never fabricate facts, pricing, competitors, dates, or URLs.
 6. If public pricing is not found, explicitly mark it as missing ("Not found").
 7. Track evidence statuses honestly: Found, Partially found, Not found, Conflicting, Not checked.

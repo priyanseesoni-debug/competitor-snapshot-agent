@@ -104,6 +104,7 @@ export interface SnapshotReportData {
   sources: SourceItem[];
   injection_warnings: InjectionWarning[];
   stop_reason: string;
+  research_checkpoints?: Record<string, string>;
   metrics: {
     searches_used: number;
     fetches_used: number;

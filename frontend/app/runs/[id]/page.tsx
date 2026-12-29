@@ -16,7 +16,8 @@ import {
   selectCompany,
 } from "@/lib/api";
 
-const TOKEN_BUDGET = 12000;
+const TOKEN_BUDGET = 24000;
+const SYNTHESIS_RESERVE = 5000;
 const TERMINAL_STATUSES = new Set([
   "completed",
   "completed_with_limits",
@@ -245,7 +246,8 @@ export default function LiveResearchPage() {
             </div>
             <div className="mt-1 text-[11px] text-slate-500">
               Input: {(run?.input_tokens ?? 0).toLocaleString()} · Output:{" "}
-              {(run?.output_tokens ?? 0).toLocaleString()}
+              {(run?.output_tokens ?? 0).toLocaleString()} · {SYNTHESIS_RESERVE.toLocaleString()}{" "}
+              reserved for snapshot synthesis
             </div>
           </div>
 
