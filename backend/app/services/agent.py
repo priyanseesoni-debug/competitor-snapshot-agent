@@ -94,6 +94,7 @@ class AgentResult:
 @dataclass
 class _AgentState:
     started_at: float = field(default_factory=time.monotonic)
+    step_offset: int = 0
     steps_used: int = 0
     llm_calls_used: int = 0
     searches_used: int = 0
@@ -187,7 +188,7 @@ def _record_step(
 ) -> RecordedStep:
     state.steps_used += 1
     step = RecordedStep(
-        step_number=state.steps_used,
+        step_number=state.step_offset + state.steps_used,
         tool_name=tool_name,
         input_data=input_data,
         output_data=output_data,
@@ -236,11 +237,17 @@ def run_research_agent(
     search_fn: Callable[..., search_service.SearchResponse] = search_service.search_web,
     fetch_fn: Callable[..., fetch_service.FetchResult] = fetch_service.fetch_webpage,
     on_step: StepCallback | None = None,
+    step_offset: int = 0,
+    initial_tokens: int = 0,
 ) -> AgentResult:
     """Execute the manual bounded research loop and return structured evidence."""
     active_limits = limits or AgentLimits.from_settings()
     client = llm_client or get_llm_client()
-    state = _AgentState(model_used=client.model_name)
+    state = _AgentState(
+        model_used=client.model_name,
+        step_offset=step_offset,
+        total_tokens=initial_tokens,
+    )
 
     messages: list[dict[str, Any]] = [
         {"role": "user", "content": _build_initial_user_message(company_name, website, active_limits)}

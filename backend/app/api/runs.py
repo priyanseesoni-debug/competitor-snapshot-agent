@@ -13,7 +13,7 @@ from app.core.database import get_db
 from app.models.run import Run
 from app.models.snapshot import Snapshot
 from app.models.step import Step
-from app.schemas.runs import RunCreateRequest, RunResponse, StepResponse
+from app.schemas.runs import RunCreateRequest, RunResponse, SelectCompanyRequest, StepResponse
 from app.services.runner import execute_research_run
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -34,6 +34,18 @@ def _to_run_response(run: Run, db: Session) -> RunResponse:
         .order_by(desc(Snapshot.created_at))
         .limit(1)
     )
+    candidates = None
+    if run.status == "awaiting_disambiguation":
+        ident_steps = db.scalars(
+            select(Step)
+            .where(Step.run_id == run.id)
+            .order_by(Step.step_number)
+        ).all()
+        for step in ident_steps:
+            if step.tool_name == "identify_company" and isinstance(step.output, dict):
+                raw_candidates = step.output.get("candidates")
+                if isinstance(raw_candidates, list):
+                    candidates = raw_candidates
     return RunResponse(
         id=run.id,
         company_name=run.company_name,
@@ -48,6 +60,7 @@ def _to_run_response(run: Run, db: Session) -> RunResponse:
         created_at=run.created_at,
         completed_at=run.completed_at,
         latest_snapshot_id=latest_snapshot_id,
+        disambiguation_candidates=candidates,
     )
 
 
@@ -102,6 +115,54 @@ def get_run(
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found.")
     return _to_run_response(run, db)
+
+
+@router.post("/{run_id}/select-company", response_model=RunResponse)
+def select_disambiguated_company(
+    run_id: uuid.UUID,
+    payload: SelectCompanyRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> RunResponse:
+    """Confirm the intended company after disambiguation and resume research."""
+    run = db.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found.")
+    if run.status != "awaiting_disambiguation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Run is not awaiting disambiguation (current status: {run.status}).",
+        )
+    run.company_name = payload.company_name
+    run.website = payload.website
+    run.status = "pending"
+    run.stop_reason = None
+    db.commit()
+    db.refresh(run)
+    background_tasks.add_task(execute_research_run, run.id, skip_disambiguation=True)
+    return _to_run_response(run, db)
+
+
+@router.post("/{run_id}/rerun", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
+def rerun_research(
+    run_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> RunResponse:
+    """Re-run research for an existing company, always creating a NEW run row."""
+    original = db.get(Run, run_id)
+    if original is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found.")
+    new_run = Run(
+        company_name=original.company_name,
+        website=original.website,
+        status="pending",
+    )
+    db.add(new_run)
+    db.commit()
+    db.refresh(new_run)
+    background_tasks.add_task(execute_research_run, new_run.id, skip_disambiguation=bool(new_run.website))
+    return _to_run_response(new_run, db)
 
 
 @router.get("/{run_id}/steps", response_model=list[StepResponse])

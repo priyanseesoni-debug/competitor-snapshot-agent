@@ -41,6 +41,27 @@ class RunCreateRequest(BaseModel):
         return _normalize_optional_website(value)
 
 
+class SelectCompanyRequest(BaseModel):
+    company_name: str = Field(..., min_length=1, max_length=255)
+    website: str = Field(..., min_length=1, max_length=512)
+
+    @field_validator("company_name")
+    @classmethod
+    def validate_company_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("company_name cannot be empty.")
+        return cleaned
+
+    @field_validator("website")
+    @classmethod
+    def validate_website(cls, value: str) -> str:
+        normalized = _normalize_optional_website(value)
+        if not normalized:
+            raise ValueError("A valid company website URL is required.")
+        return normalized
+
+
 class RunResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -57,6 +78,7 @@ class RunResponse(BaseModel):
     created_at: datetime
     completed_at: datetime | None
     latest_snapshot_id: uuid.UUID | None = None
+    disambiguation_candidates: list[dict[str, Any]] | None = None
 
 
 class StepResponse(BaseModel):
