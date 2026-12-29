@@ -3,7 +3,7 @@ import json
 import uuid
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from app.models.run import Run
 from app.models.snapshot import Snapshot
 from app.models.step import Step
 from app.schemas.runs import RunCreateRequest, RunResponse, StepResponse
+from app.services.runner import execute_research_run
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -57,11 +58,11 @@ def _format_sse(event: str, data: dict[str, object]) -> str:
 @router.post("", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
 def create_run(
     payload: RunCreateRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> RunResponse:
-    """Create a new research run.
+    """Create a new research run and schedule the agent as a background task.
 
-    Background agent execution will be attached in Phase 4.
     Each re-run always creates a fresh record rather than overwriting history.
     """
     run = Run(
@@ -72,6 +73,7 @@ def create_run(
     db.add(run)
     db.commit()
     db.refresh(run)
+    background_tasks.add_task(execute_research_run, run.id)
     return _to_run_response(run, db)
 
 

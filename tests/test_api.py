@@ -126,8 +126,10 @@ def client_and_db() -> tuple[TestClient, FakeSession]:
         app.dependency_overrides.clear()
 
 
-def test_create_list_get_run(client_and_db: tuple[TestClient, FakeSession]) -> None:
+def test_create_list_get_run(client_and_db: tuple[TestClient, FakeSession], monkeypatch: pytest.MonkeyPatch) -> None:
     client, _ = client_and_db
+    scheduled: list[uuid.UUID] = []
+    monkeypatch.setattr("app.api.runs.execute_research_run", lambda run_id: scheduled.append(run_id))
 
     resp = client.post("/api/runs", json={"company_name": "  Linear  ", "website": "linear.app"})
     assert resp.status_code == 201
@@ -136,6 +138,7 @@ def test_create_list_get_run(client_and_db: tuple[TestClient, FakeSession]) -> N
     assert created["website"] == "https://linear.app"
     assert created["status"] == "pending"
     assert created["latest_snapshot_id"] is None
+    assert scheduled == [uuid.UUID(created["id"])]
 
     run_id = created["id"]
 
