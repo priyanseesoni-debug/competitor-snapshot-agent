@@ -11,7 +11,7 @@ export interface CompanyCandidate {
   source_url?: string;
 }
 
-export interface ResearchRun {
+export interface CompetitorRunSummary {
   id: string;
   company_name: string;
   website: string | null;
@@ -19,6 +19,24 @@ export interface ResearchRun {
   input_tokens: number;
   output_tokens: number;
   total_tokens: number;
+  estimated_cost: string | number;
+  stop_reason: string | null;
+  created_at: string;
+  completed_at: string | null;
+  latest_snapshot_id: string | null;
+}
+
+export interface ResearchRun {
+  id: string;
+  parent_run_id?: string | null;
+  company_name: string;
+  website: string | null;
+  status: string;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  competitor_tokens?: number;
+  combined_total_tokens?: number;
   model_used: string | null;
   estimated_cost: string | number;
   stop_reason: string | null;
@@ -26,6 +44,7 @@ export interface ResearchRun {
   completed_at: string | null;
   latest_snapshot_id: string | null;
   disambiguation_candidates: CompanyCandidate[] | null;
+  competitor_runs?: CompetitorRunSummary[];
 }
 
 export interface AgentStep {
@@ -105,6 +124,7 @@ export interface SnapshotReportData {
   injection_warnings: InjectionWarning[];
   stop_reason: string;
   research_checkpoints?: Record<string, string>;
+  competitor_analysis_usage?: CompetitorAnalysisUsage;
   metrics: {
     searches_used: number;
     fetches_used: number;
@@ -204,10 +224,32 @@ export interface SuggestedCompetitor {
   source_urls?: string[];
 }
 
+export interface CompetitorAnalysisUsage {
+  primary_input_tokens: number;
+  primary_output_tokens: number;
+  primary_total_tokens: number;
+  competitor_input_tokens: number;
+  competitor_output_tokens: number;
+  competitor_total_tokens: number;
+  combined_total_tokens: number;
+  competitors: {
+    name: string;
+    run_id: string;
+    snapshot_id: string;
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+    estimated_cost: string;
+    status: string;
+    stop_reason: string;
+  }[];
+}
+
 export interface ComparisonTable {
   primary_company: string;
   competitors_compared: number;
   note: string;
+  token_usage?: CompetitorAnalysisUsage;
   columns: {
     name: string;
     website: string | null;

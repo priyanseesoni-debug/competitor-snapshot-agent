@@ -611,6 +611,8 @@ def run_research_agent(
 
     if stop_reason == "llm_error" and not state.sources_by_url:
         final_status = "failed"
+    elif stop_reason == "llm_error":
+        final_status = "completed_partial_error"
     elif "insufficient" in stop_reason.lower():
         final_status = "insufficient_info"
     elif state.finished_by_agent:

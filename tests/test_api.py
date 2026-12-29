@@ -93,8 +93,14 @@ class FakeSession:
         params = list(stmt.compile().params.values())
         if "FROM runs" in sql:
             items = sorted(self.runs.values(), key=lambda r: r.created_at, reverse=True)
-            if "WHERE runs.status =" in sql and params:
-                items = [r for r in items if r.status == params[0]]
+            if "runs.parent_run_id IS NULL" in sql:
+                items = [r for r in items if getattr(r, "parent_run_id", None) is None]
+            elif "runs.parent_run_id =" in sql and params:
+                parent_id = params[0]
+                items = [r for r in items if getattr(r, "parent_run_id", None) == parent_id]
+            if "WHERE runs.status =" in sql or "AND runs.status =" in sql:
+                status_val = params[-1] if "runs.parent_run_id =" in sql else params[0]
+                items = [r for r in items if r.status == status_val]
             return FakeScalarResult(items)
         if "FROM steps" in sql:
             run_id = params[0] if params else None

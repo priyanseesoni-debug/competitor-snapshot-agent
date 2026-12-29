@@ -183,8 +183,24 @@ export default function ComparePage() {
       {table && (
         <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 px-6 py-4">
-            <h2 className="text-base font-semibold text-slate-900">Side-by-Side Comparison</h2>
-            <p className="text-xs text-slate-500">{table.note}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">Side-by-Side Comparison</h2>
+                <p className="text-xs text-slate-500">{table.note}</p>
+              </div>
+              {table.token_usage && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-right text-xs">
+                  <div className="text-slate-500">Combined Total Tokens</div>
+                  <div className="font-bold tabular-nums text-slate-900">
+                    {table.token_usage.combined_total_tokens.toLocaleString()}{" "}
+                    <span className="font-normal text-slate-500">
+                      ({table.token_usage.primary_total_tokens.toLocaleString()} main +{" "}
+                      {table.token_usage.competitor_total_tokens.toLocaleString()} competitors)
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] border-collapse text-left text-sm">

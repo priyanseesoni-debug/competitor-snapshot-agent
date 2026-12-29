@@ -62,7 +62,7 @@ class SelectCompanyRequest(BaseModel):
         return normalized
 
 
-class RunResponse(BaseModel):
+class CompetitorRunSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -72,6 +72,26 @@ class RunResponse(BaseModel):
     input_tokens: int
     output_tokens: int
     total_tokens: int
+    estimated_cost: Decimal
+    stop_reason: str | None
+    created_at: datetime
+    completed_at: datetime | None
+    latest_snapshot_id: uuid.UUID | None = None
+
+
+class RunResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    parent_run_id: uuid.UUID | None = None
+    company_name: str
+    website: str | None
+    status: str
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
+    competitor_tokens: int = 0
+    combined_total_tokens: int = 0
     model_used: str | None
     estimated_cost: Decimal
     stop_reason: str | None
@@ -79,6 +99,7 @@ class RunResponse(BaseModel):
     completed_at: datetime | None
     latest_snapshot_id: uuid.UUID | None = None
     disambiguation_candidates: list[dict[str, Any]] | None = None
+    competitor_runs: list[CompetitorRunSummary] = Field(default_factory=list)
 
 
 class StepResponse(BaseModel):

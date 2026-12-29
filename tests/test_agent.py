@@ -341,3 +341,44 @@ def test_ollama_client_parses_response_and_tokens() -> None:
     assert res.total_tokens == 100
     assert res.estimated_cost == Decimal("0.000000")
     assert res.tool_calls[0].name == "search_web"
+
+
+def test_gemini_client_retries_transient_503_once() -> None:
+    resp_503 = MagicMock()
+    resp_503.status_code = 503
+
+    resp_ok = MagicMock()
+    resp_ok.status_code = 200
+    resp_ok.json.return_value = {
+        "usageMetadata": {"promptTokenCount": 20, "candidatesTokenCount": 5, "totalTokenCount": 25},
+        "candidates": [{"content": {"role": "model", "parts": [{"text": "Recovered"}]}}],
+    }
+
+    client = GeminiClient(api_key="test-key", model="gemini-3.5-flash-lite")
+    with patch("app.services.llm.time.sleep"):
+        with patch("app.services.llm.requests.post", side_effect=[resp_503, resp_ok]) as mock_post:
+            res = client.generate(
+                system_prompt="System",
+                messages=[{"role": "user", "content": "ping"}],
+                tools=[],
+            )
+    assert res.ok
+    assert res.text == "Recovered"
+    assert mock_post.call_count == 2
+
+
+def test_agent_marks_llm_error_with_sources_as_partial_error_not_limit_hit() -> None:
+    llm = FakeLLM(
+        [
+            LLMResponse(tool_calls=[ToolCall("search_web", {"query": "Stripe overview"})], total_tokens=100),
+            LLMResponse(error="Gemini API returned HTTP 503", status_code=503, model_used="gemini-3.5-flash-lite"),
+        ]
+    )
+    result = run_research_agent(
+        company_name="Stripe",
+        llm_client=llm,
+        search_fn=_ok_search,
+        fetch_fn=_ok_fetch,
+    )
+    assert result.stop_reason == "llm_error"
+    assert result.status == "completed_partial_error"
