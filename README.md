@@ -6,7 +6,7 @@ An AI-powered competitor research assistant that takes a company name or website
 
 ## Status
 
-**Phase 5 — Company Disambiguation & Structured Snapshot Synthesis** (complete)
+**Phase 6 — Next.js Frontend** (complete)
 - [x] Repository structure and Git setup
 - [x] Backend configuration, SQLAlchemy models, and Neon connection test script
 - [x] Neon PostgreSQL connection verified
@@ -15,8 +15,7 @@ An AI-powered competitor research assistant that takes a company name or website
 - [x] Secure webpage fetcher (`backend/app/services/fetch.py`) & Tavily search service (`backend/app/services/search.py`)
 - [x] Manual tool-calling agent loop (`backend/app/services/agent.py`), Gemini/Ollama adapters (`backend/app/services/llm.py`), hard resource limits & FastAPI background runner (`backend/app/services/runner.py`)
 - [x] Company disambiguation (`backend/app/services/identify.py`), citation-verified snapshot synthesis (`backend/app/services/snapshot.py`) & evidence statuses
-- [ ] Snapshot generation with evidence statuses & citations
-- [ ] Next.js frontend (Dashboard, Live Research, Snapshot Details)
+- [x] Next.js frontend (Dashboard, Live Research + Disambiguation, Snapshot Details)
 - [ ] Stretch goals: 3-competitor comparison & monthly change detection (GitHub Actions)
 - [ ] Test suite (13 scenarios), CI workflow, and Docker Compose
 
@@ -55,7 +54,16 @@ This checks connectivity without creating or modifying any tables:
 ```
 Then open `http://127.0.0.1:8000/api/health`.
 
-### 5. Run Tests
+### 5. Run the Frontend (Next.js)
+In a second PowerShell terminal:
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+Open `http://localhost:3000`.
+
+### 6. Run Tests
 ```powershell
 .\backend\.venv\Scripts\python.exe -m pytest
 ```
