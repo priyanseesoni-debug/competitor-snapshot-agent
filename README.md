@@ -6,12 +6,12 @@ An AI-powered competitor research assistant that takes a company name or website
 
 ## Status
 
-**Phase 1 — Foundation & Neon Database Setup** (in progress)
+**Phase 2 — Database Migrations & Core API** (complete)
 - [x] Repository structure and Git setup
 - [x] Backend configuration, SQLAlchemy models, and Neon connection test script
-- [ ] Neon PostgreSQL connection verified
-- [ ] Alembic migrations & initial tables (`runs`, `steps`, `snapshots`, `monitored_companies`)
-- [ ] Backend CRUD API & SSE streaming
+- [x] Neon PostgreSQL connection verified
+- [x] Alembic migrations & initial tables (`runs`, `steps`, `snapshots`, `monitored_companies`)
+- [x] Backend CRUD API & SSE streaming (`POST/GET /api/runs`, `/steps`, `/stream`, `/api/snapshots/{id}`, `/api/monitored-companies`)
 - [ ] Secure webpage fetcher & Tavily search service
 - [ ] Manual tool-calling agent loop & hard resource limits
 - [ ] Snapshot generation with evidence statuses & citations
