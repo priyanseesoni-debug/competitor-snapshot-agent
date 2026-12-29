@@ -22,6 +22,11 @@ DEFAULT_LLM_TIMEOUT_SECONDS = 30
 # Free-tier / local models have $0.00 estimated API charge.
 # Add paid rates here only if a user intentionally switches to a billed plan.
 FREE_TIER_MODELS = {
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.0-flash",
