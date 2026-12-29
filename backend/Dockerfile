@@ -19,4 +19,4 @@ ENV PYTHONPATH=/app/backend
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && python seed/seed_data.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && if [ \"${RUN_SEED:-true}\" = \"true\" ]; then python seed/seed_data.py; fi && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
